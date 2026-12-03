@@ -115,8 +115,10 @@ def show_data_quality(analysis):
     columns[3].metric("Expirations passing checks",
                       f"{len(analysis['surface_days'])} of {len(analysis['results'])}")
 
-    # Show only reasons that actually dropped something, to keep the table readable
-    used_reasons = [reason for reason in pdf.DROP_REASONS if total[reason] > 0]
+    # Show only reasons that actually dropped something, to keep the table readable.
+    # The two arbitrage columns are always shown, so a 0 there is visible too.
+    used_reasons = [reason for reason in pdf.DROP_REASONS
+                    if total[reason] > 0 or "arbitrage" in reason]
     shown = table[["Expiration", "Loaded"] + used_reasons + ["Kept", "IV points used"]]
     st.table(shown.set_index("Expiration").astype(int))
     st.caption("Kept = quotes with a valid implied vol. IV points used = one point per strike "
@@ -312,7 +314,9 @@ def main():
 
     st.markdown("### 5. Density surface")
     if len(analysis["surface_days"]) >= 2:
-        st.plotly_chart(plot_surface(analysis, market["name"]), width="stretch", theme=None)
+        # scrollZoom False: the mouse wheel scrolls the page instead of zooming the chart
+        st.plotly_chart(plot_surface(analysis, market["name"]), width="stretch", theme=None,
+                        config={"scrollZoom": False})
         st.caption("Only expirations that passed every sanity check. Drag to rotate.")
     else:
         st.info("Fewer than 2 expirations passed the sanity checks, so there is no surface.")

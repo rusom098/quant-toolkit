@@ -5,3 +5,8 @@ backgroundColor = "#E7E7E7"
 secondaryBackgroundColor = "#F4F4F4"
 textColor = "#111111"
 primaryColor = "#2563EB"
+
+# "viewer" hides the developer items (Deploy button, rerun/settings menu entries).
+# theme.py also hides them with CSS, in case a Streamlit version ignores this.
+[client]
+toolbarMode = "viewer"

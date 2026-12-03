@@ -101,6 +101,11 @@ hr {{ border-color: {c['border']} !important; }}
 [data-testid="stAlert"] {{ border: 1px solid {c['border']}; }}
 [data-testid="stAlert"] * {{ color: {c['text']} !important; }}
 .block-container {{ padding-top: 2.5rem; max-width: 1200px; }}
+/* Icons: our serif font rule above also hits icon <span>s, which then show their
+   name as text (e.g. "_double_arrow_right"). Give them back the icon font. */
+.stApp span[data-testid="stIconMaterial"] {{ font-family: "Material Symbols Rounded" !important; }}
+/* Hide Streamlit's Deploy button and main menu (top right) */
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"] {{ display: none !important; }}
 </style>
 """, unsafe_allow_html=True)
 

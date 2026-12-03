@@ -30,6 +30,13 @@ Taking a second derivative amplifies noise, so most of the pipeline exists to cl
 
 7. **Sanity-check every distribution:** it must integrate to about 1, its mean must sit close to the forward price, and it must have no spikes. Expirations that fail are flagged and excluded.
 
+### No-arbitrage filter (checked in Phase 0)
+
+`arbitrage_filters()` in `implied_pdf.py` drops quotes whose call prices do not fall as the
+strike rises, or that break convexity (a price above the straight line between its neighbours).
+A violation only counts if it is larger than half the bid-ask spread. The data-quality table
+always shows the two arbitrage columns, even when nothing was dropped.
+
 ## Data sources
 
 | Source | Covers | Notes |

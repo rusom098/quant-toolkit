@@ -1,0 +1,56 @@
+# Daily snapshot collector.
+#
+# GitHub runs this on its own computers once a day: it runs collector.py
+# (BTC and ETH from Deribit) and commits the updated data/snapshots.db back
+# to the repo. The Streamlit app only READS that file. (Streamlit Cloud's disk
+# is wiped on every restart, so the app cannot keep history itself.)
+#
+# Turn it OFF: GitHub repo -> Actions tab -> "Collect daily snapshots" ->
+#              "..." menu -> Disable workflow.  (Enable workflow turns it back on.)
+# Run it NOW:  same page -> "Run workflow" button (that is what workflow_dispatch adds).
+
+name: Collect daily snapshots
+
+on:
+  schedule:
+    - cron: "15 12 * * *"    # every day at 12:15 UTC (cron: minute hour day month weekday)
+  workflow_dispatch:          # allows a manual run from the Actions tab
+
+permissions:
+  contents: write            # needed to push the updated database
+
+concurrency:                 # never run two collectors at the same time
+  group: collect-snapshots
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Run the collector
+        run: python collector.py
+
+      - name: Commit the database if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/snapshots.db
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Daily snapshot $(date -u +%Y-%m-%d)"
+            git pull --rebase
+            git push
+          fi

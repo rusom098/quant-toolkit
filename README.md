@@ -79,6 +79,30 @@ BTC (Deribit), captured 27 Nov 2026, 28-day expiration. Results change with ever
 - [ ] Compare distributions before and after major events (e.g. U.S. export-control announcements for semiconductor stocks)
 - [ ] "Your view vs. the market" comparison
 
+## Snapshot history (SQL)
+
+Each day, `collector.py` runs the pipeline for BTC and ETH (Deribit) and saves the results to a
+SQLite database, `data/snapshots.db`, so the lab can show how the implied distribution changes over time.
+
+- `schema.sql`: three tables. `snapshots` (one row per run and underlying), `expirations`
+  (summary numbers per expiration: percentiles, tail probabilities, check result) and
+  `densities` (the density curve, every 5th grid point).
+- `history.py`: saves a snapshot in one transaction (no half-saved data) and reads the history.
+  The same (source, underlying, time) can never be saved twice.
+- `queries.sql`: five example queries; run one with `python run_query.py 2`.
+- **Scheduled collection:** `.github/workflows/collect.yml` runs `collector.py` every day at
+  12:15 UTC on GitHub's servers and commits the updated database. Streamlit Cloud's disk is
+  temporary, so the app only *reads* the file.
+  - Turn off: repo → Actions → "Collect daily snapshots" → "…" → Disable workflow.
+  - Run now: same page → "Run workflow".
+- The lab's **History** section charts the 5th–95th percentile range and P(±20%) for an
+  underlying and horizon. It needs at least 3 snapshots.
+
+```bash
+python collector.py       # save one snapshot of BTC and ETH
+python run_query.py 2     # 30-day crash probability per day this month
+```
+
 ## Other tools in this repo
 
 The **Other tools** page contains earlier work from this project:
@@ -112,6 +136,9 @@ lab.py            # Main page: the Options-Implied Distribution Lab
 other_tools.py    # Second page: analyzer, backtester, robustness, chip sector tabs
 implied_pdf.py    # Breeden-Litzenberger pipeline and sanity checks (no Streamlit)
 sources.py        # Data loaders: Deribit, yfinance, CSV (with validation)
+history.py        # Save/read snapshots in SQLite (data/snapshots.db)
+collector.py      # Daily BTC/ETH snapshot collector (run by GitHub Actions)
+schema.sql        # Database tables; queries.sql has example queries (run_query.py)
 theme.py          # Light / Mid grey / Dark themes and chart styling
 data.py           # Price data and performance metrics
 analyzer.py       # Command-line stock analyzer

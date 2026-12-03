@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import history
 import implied_pdf as pdf
 import sources
 from theme import current_colors, style_chart, faded, PALETTE
@@ -244,10 +245,64 @@ def show_summary(results, spot):
                "under risk-neutral pricing the expected price equals the forward.")
 
 
-# ---------- Section 8 and 9: caveats and download ----------
+# ---------- Section 8: history (from data/snapshots.db) ----------
+
+# Cached for 10 minutes so the database is not re-read on every click.
+@st.cache_data(ttl="10m", show_spinner=False)
+def load_history(underlying, horizon):
+    return history.load_history(underlying, horizon)
+
+
+# Two charts over time: the 5th-95th percentile band (with spot), and the tail probabilities.
+def plot_history(table, underlying, horizon):
+    colors = current_colors()
+    band = go.Figure()
+    band.add_trace(go.Scatter(x=table["captured_at"], y=table["p95"], mode="lines",
+                              name="95th percentile", line=dict(color=PALETTE[0], width=1)))
+    band.add_trace(go.Scatter(x=table["captured_at"], y=table["p5"], mode="lines",
+                              name="5th percentile", line=dict(color=PALETTE[0], width=1),
+                              fill="tonexty", fillcolor=faded(PALETTE[0], 0.15)))
+    band.add_trace(go.Scatter(x=table["captured_at"], y=table["spot"], mode="lines+markers",
+                              name="spot", line=dict(color=colors["text"], width=1.5, dash="dot")))
+    band.update_layout(title=f"{underlying}: implied 90% range, ~{horizon}-day expiration")
+    band.update_yaxes(title_text="Price ($)")
+
+    tails = go.Figure()
+    tails.add_trace(go.Scatter(x=table["captured_at"], y=table["p_down_20"], mode="lines+markers",
+                               name="P(down 20%+)", line=dict(color=PALETTE[1], width=2)))
+    tails.add_trace(go.Scatter(x=table["captured_at"], y=table["p_up_20"], mode="lines+markers",
+                               name="P(up 20%+)", line=dict(color=PALETTE[2], width=2)))
+    tails.update_layout(title=f"{underlying}: tail probabilities, ~{horizon}-day expiration")
+    tails.update_yaxes(title_text="Probability", tickformat=".1%")
+    return style_chart(band, height=380), style_chart(tails, height=380)
+
+
+def show_history():
+    st.markdown("### 8. History")
+    underlyings = history.list_underlyings()
+    if not underlyings:
+        st.info("No snapshot database yet (data/snapshots.db). Run `python collector.py`.")
+        return
+    left, right = st.columns(2)
+    underlying = left.selectbox("Underlying", underlyings, key="history_underlying")
+    horizon = right.slider("Expiration horizon (days)", 7, 90, 30, key="history_horizon")
+    table = load_history(underlying, horizon)
+    if len(table) < history.MIN_SNAPSHOTS:
+        st.info(f"Not enough history yet: {len(table)} snapshot(s) with a passing expiration "
+                f"near {horizon} days (need {history.MIN_SNAPSHOTS}).")
+        return
+    band, tails = plot_history(table, underlying, horizon)
+    st.plotly_chart(band, width="stretch", theme=None)
+    st.plotly_chart(tails, width="stretch", theme=None)
+    st.caption("Each point is one daily snapshot (collected by collector.py). For each snapshot "
+               "the expiration closest to the horizon that passed every sanity check is used "
+               "(at most 10 days away).")
+
+
+# ---------- Section 9 and 10: caveats and download ----------
 
 def show_caveats():
-    st.markdown("### 8. How to read this")
+    st.markdown("### 9. How to read this")
     st.info(
         "**Risk-neutral, not real-world.** These probabilities are backed out of option prices. "
         "Those prices include a *fear premium*: traders pay extra for protection against crashes, "
@@ -258,7 +313,7 @@ def show_caveats():
 
 
 def show_downloads(analysis, name):
-    st.markdown("### 9. Download results")
+    st.markdown("### 10. Download results")
     file_name = name.split(" ")[0].lower()
     left, right = st.columns(2)
     left.download_button("Summary by expiration (CSV)",
@@ -323,6 +378,7 @@ def main():
 
     show_calculator(with_density, spot)
     show_summary(with_density, spot)
+    show_history()
     show_caveats()
     show_downloads(analysis, market["name"])
 
